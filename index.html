@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image DPI Finder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #1a1a2e;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .upload-area {
+            border: 3px dashed #ccc;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f9f9f9;
+        }
+
+        .upload-area:hover {
+            border-color: #4a90d9;
+            background: #f0f7ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #4a90d9;
+            background: #e8f4ff;
+        }
+
+        .upload-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 16px;
+        }
+
+        .upload-text span {
+            color: #4a90d9;
+            font-weight: bold;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .preview-section {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .preview-section.active {
+            display: block;
+        }
+
+        .image-preview {
+            width: 100%;
+            max-height: 200px;
+            object-fit: contain;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .result-box {
+            background: linear-gradient(135deg, #4a90d9 0%, #357abd 100%);
+            border-radius: 15px;
+            padding: 25px;
+            color: white;
+            text-align: center;
+        }
+
+        .dpi-label {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        .dpi-value {
+            font-size: 48px;
+            font-weight: bold;
+        }
+
+        .dpi-unit {
+            font-size: 18px;
+            opacity: 0.8;
+        }
+
+        .image-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .info-row:last-child {
+            border-bottom: none;
+        }
+
+        .info-label {
+            color: #666;
+        }
+
+        .info-value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .note {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #856404;
+            display: none;
+        }
+
+        .note.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Image DPI Finder</h1>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon"></div>
+            <p class="upload-text">Drag & drop an image here or browse</p>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="preview-section" id="previewSection">
+            <img class="image-preview" id="imagePreview" alt="Preview">
+
+            <div class="result-box">
+                <div class="dpi-label">Image Resolution</div>
+                <div class="dpi-value" id="dpiValue">--</div>
+                <div class="dpi-unit">DPI</div>
+            </div>
+
+            <div class="image-info">
+                <div class="info-row">
+                    <span class="info-label">File Name</span>
+                    <span class="info-value" id="fileName">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Dimensions</span>
+                    <span class="info-value" id="dimensions">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">File Size</span>
+                    <span class="info-value" id="fileSize">--</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Format</span>
+                    <span class="info-value" id="fileFormat">--</span>
+                </div>
+            </div>
+
+            <div class="note" id="note">
+                No DPI metadata found in image. Showing default value (72 DPI).
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewSection = document.getElementById('previewSection');
+        const imagePreview = document.getElementById('imagePreview');
+        const dpiValue = document.getElementById('dpiValue');
+        const fileName = document.getElementById('fileName');
+        const dimensions = document.getElementById('dimensions');
+        const fileSize = document.getElementById('fileSize');
+        const fileFormat = document.getElementById('fileFormat');
+        const note = document.getElementById('note');
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type.startsWith('image/')) {
+                processImage(file);
+            }
+        });
+
+        // File input change
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                processImage(file);
+            }
+        });
+
+        function processImage(file) {
+            // Display preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                previewSection.classList.add('active');
+            };
+            reader.readAsDataURL(file);
+
+            // Get image dimensions
+            const img = new Image();
+            img.onload = () => {
+                dimensions.textContent = `${img.width} x ${img.height} px`;
+            };
+            img.src = URL.createObjectURL(file);
+
+            // Display file info
+            fileName.textContent = file.name.length > 25 ? file.name.substring(0, 22) + '...' : file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileFormat.textContent = file.type.split('/')[1].toUpperCase();
+
+            // Extract DPI
+            extractDPI(file);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        async function extractDPI(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(arrayBuffer);
+
+            let dpi = null;
+
+            if (file.type === 'image/jpeg' || file.type === 'image/jpg') {
+                dpi = extractJpegDPI(bytes);
+            } else if (file.type === 'image/png') {
+                dpi = extractPngDPI(bytes);
+            }
+
+            if (dpi) {
+                dpiValue.textContent = dpi;
+                note.classList.remove('active');
+            } else {
+                dpiValue.textContent = '72';
+                note.classList.add('active');
+            }
+        }
+
+        function extractJpegDPI(bytes) {
+            // Check for JPEG magic bytes
+            if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+
+            let offset = 2;
+
+            while (offset < bytes.length) {
+                if (bytes[offset] !== 0xFF) {
+                    offset++;
+                    continue;
+                }
+
+                const marker = bytes[offset + 1];
+
+                // JFIF APP0 marker
+                if (marker === 0xE0) {
+                    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+
+                    // Check for JFIF identifier
+                    if (bytes[offset + 4] === 0x4A && bytes[offset + 5] === 0x46 &&
+                        bytes[offset + 6] === 0x49 && bytes[offset + 7] === 0x46) {
+
+                        const units = bytes[offset + 11];
+                        const xDensity = (bytes[offset + 12] << 8) | bytes[offset + 13];
+                        const yDensity = (bytes[offset + 14] << 8) | bytes[offset + 15];
+
+                        if (units === 1) {
+                            // DPI
+                            return xDensity;
+                        } else if (units === 2) {
+                            // Dots per cm, convert to DPI
+                            return Math.round(xDensity * 2.54);
+                        }
+                    }
+                    offset += 2 + length;
+                }
+                // EXIF APP1 marker
+                else if (marker === 0xE1) {
+                    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+                    const dpi = parseExifForDPI(bytes.slice(offset + 4, offset + 2 + length));
+                    if (dpi) return dpi;
+                    offset += 2 + length;
+                }
+                // Start of scan - stop searching
+                else if (marker === 0xDA) {
+                    break;
+                }
+                // Other markers
+                else if (marker >= 0xC0 && marker <= 0xFE) {
+                    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+                    offset += 2 + length;
+                }
+                else {
+                    offset++;
+                }
+            }
+
+            return null;
+        }
+
+        function parseExifForDPI(data) {
+            // Check for EXIF header
+            if (data[0] !== 0x45 || data[1] !== 0x78 || data[2] !== 0x69 || data[3] !== 0x66) {
+                return null;
+            }
+
+            const tiffOffset = 6;
+            const littleEndian = data[tiffOffset] === 0x49;
+
+            function readShort(offset) {
+                if (littleEndian) {
+                    return data[offset] | (data[offset + 1] << 8);
+                }
+                return (data[offset] << 8) | data[offset + 1];
+            }
+
+            function readLong(offset) {
+                if (littleEndian) {
+                    return data[offset] | (data[offset + 1] << 8) |
+                           (data[offset + 2] << 16) | (data[offset + 3] << 24);
+                }
+                return (data[offset] << 24) | (data[offset + 1] << 16) |
+                       (data[offset + 2] << 8) | data[offset + 3];
+            }
+
+            function readRational(offset) {
+                const numerator = readLong(offset);
+                const denominator = readLong(offset + 4);
+                return denominator ? numerator / denominator : 0;
+            }
+
+            const ifdOffset = tiffOffset + readLong(tiffOffset + 4);
+            const numEntries = readShort(ifdOffset);
+
+            let xResolution = null;
+            let resolutionUnit = 2; // Default to inches
+
+            for (let i = 0; i < numEntries; i++) {
+                const entryOffset = ifdOffset + 2 + (i * 12);
+                const tag = readShort(entryOffset);
+                const type = readShort(entryOffset + 2);
+                const valueOffset = readLong(entryOffset + 8);
+
+                // XResolution tag (0x011A)
+                if (tag === 0x011A && type === 5) {
+                    xResolution = readRational(tiffOffset + valueOffset);
+                }
+                // ResolutionUnit tag (0x0128)
+                else if (tag === 0x0128) {
+                    resolutionUnit = valueOffset;
+                }
+            }
+
+            if (xResolution) {
+                if (resolutionUnit === 2) {
+                    // Inches
+                    return Math.round(xResolution);
+                } else if (resolutionUnit === 3) {
+                    // Centimeters
+                    return Math.round(xResolution * 2.54);
+                }
+            }
+
+            return null;
+        }
+
+        function extractPngDPI(bytes) {
+            // Check PNG signature
+            if (bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4E || bytes[3] !== 0x47) {
+                return null;
+            }
+
+            let offset = 8;
+
+            while (offset < bytes.length) {
+                const length = (bytes[offset] << 24) | (bytes[offset + 1] << 16) |
+                              (bytes[offset + 2] << 8) | bytes[offset + 3];
+
+                const chunkType = String.fromCharCode(
+                    bytes[offset + 4], bytes[offset + 5],
+                    bytes[offset + 6], bytes[offset + 7]
+                );
+
+                if (chunkType === 'pHYs') {
+                    const ppuX = (bytes[offset + 8] << 24) | (bytes[offset + 9] << 16) |
+                                (bytes[offset + 10] << 8) | bytes[offset + 11];
+                    const unit = bytes[offset + 16];
+
+                    if (unit === 1) {
+                        // Pixels per meter, convert to DPI
+                        return Math.round(ppuX / 39.3701);
+                    }
+                }
+
+                if (chunkType === 'IEND') break;
+
+                offset += 12 + length;
+            }
+
+            return null;
+        }
+    </script>
+</body>
+</html>
